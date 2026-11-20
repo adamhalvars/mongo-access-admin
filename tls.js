@@ -15,6 +15,22 @@ function localNames() {
   return { names, ips };
 }
 
+// openssl on the PATH, or the copy that comes with Git for Windows. OPENSSL overrides both.
+function opensslBin() {
+  if (process.env.OPENSSL) return process.env.OPENSSL;
+  if (process.platform === 'win32') {
+    try {
+      execFileSync('openssl', ['version'], { stdio: 'ignore' });
+      return 'openssl';
+    } catch (_) { /* not on the PATH */ }
+    for (const base of [process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Programs')]) {
+      const p = base && path.join(base, 'Git', 'usr', 'bin', 'openssl.exe');
+      if (p && fs.existsSync(p)) return p;
+    }
+  }
+  return 'openssl';
+}
+
 function fingerprint(certPem) {
   const x = new crypto.X509Certificate(certPem);
   return { sha256: x.fingerprint256, validTo: x.validTo, subjectAltName: x.subjectAltName };
@@ -43,7 +59,7 @@ function loadTls({ mode, dataDir, certFile, keyFile, extraNames }) {
     }
     const san = [...[...names].map((n) => `DNS:${n}`), ...[...ips].map((i) => `IP:${i}`)].join(',');
     try {
-      execFileSync('openssl', [
+      execFileSync(opensslBin(), [
         'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-sha256', '-days', '825',
         '-keyout', kf, '-out', cf,
         '-subj', `/CN=${os.hostname()}/O=MongoDB Access Admin`,
@@ -51,7 +67,7 @@ function loadTls({ mode, dataDir, certFile, keyFile, extraNames }) {
         '-addext', 'extendedKeyUsage=serverAuth',
       ], { stdio: 'pipe' });
     } catch (err) {
-      throw new Error(`Could not create a self-signed certificate with openssl (${err.message.split('\n')[0]}). Install openssl, or set TLS=files with your own certificate.`);
+      throw new Error(`Could not create a self-signed certificate with openssl (${err.message.split('\n')[0]}). Install openssl (on Windows it comes with Git for Windows), or set TLS=files with your own certificate.`);
     }
     fs.chmodSync(kf, 0o600);
     created = true;

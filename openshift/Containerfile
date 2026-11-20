@@ -2,7 +2,7 @@
 # Built by openshift/buildconfig.yaml, or locally: podman build -f openshift/Containerfile .
 
 # ---- Build: install production dependencies ----
-FROM registry.access.redhat.com/ubi9/nodejs-22 AS build
+FROM registry.access.redhat.com/ubi9/nodejs-24 AS build
 # Point npm at an internal mirror if the cluster cannot reach registry.npmjs.org.
 ARG NPM_REGISTRY=https://registry.npmjs.org/
 WORKDIR /opt/app-root/src
@@ -10,7 +10,7 @@ COPY --chown=1001:0 package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund --loglevel=error --registry="$NPM_REGISTRY"
 
 # ---- Runtime: minimal image ----
-FROM registry.access.redhat.com/ubi9/nodejs-22-minimal
+FROM registry.access.redhat.com/ubi9/nodejs-24-minimal
 WORKDIR /opt/app-root/src
 COPY --from=build --chown=1001:0 /opt/app-root/src/node_modules ./node_modules
 COPY --chown=1001:0 package.json server.js matrix.js report.js auth.js tls.js manage.js healthcheck.js ./

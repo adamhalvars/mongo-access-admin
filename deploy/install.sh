@@ -14,7 +14,7 @@ CONF_DIR=/etc/$APP_NAME
 SVC_USER=mongoadmin
 PORT=8443
 HOSTNAMES=""
-NODE_MAJOR=22
+NODE_MAJOR=24
 APP_FILES="server.js matrix.js report.js auth.js tls.js manage.js healthcheck.js package.json package-lock.json README.md"
 
 usage() {
@@ -47,13 +47,13 @@ command -v apt-get >/dev/null || die "This script supports Debian and Ubuntu (ap
 
 node_ok() {
   command -v node >/dev/null 2>&1 &&
-    node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>20||(a===20&&b>=19)?0:1)'
+    node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>=22?0:1)'
 }
-version_ok() { # "20.19.2" -> true if >= 20.19
+version_ok() { # "22.11.0" -> true if >= 22
   local major minor
   major=${1%%.*}; minor=$(echo "$1" | cut -d. -f2)
   [[ "$major" =~ ^[0-9]+$ && "$minor" =~ ^[0-9]+$ ]] || return 1
-  [ "$major" -gt 20 ] || { [ "$major" -eq 20 ] && [ "$minor" -ge 19 ]; }
+  [ "$major" -ge 22 ]
 }
 
 # ---------- 1. Packages and Node.js ----------
@@ -73,7 +73,7 @@ if ! node_ok; then
     apt-get install -y -qq nodejs >/dev/null
   fi
 fi
-node_ok || die "Node.js 20.19 or newer is required, found $(node -v 2>/dev/null || echo none)."
+node_ok || die "Node.js 22 or newer is required, found $(node -v 2>/dev/null || echo none)."
 command -v npm >/dev/null || apt-get install -y -qq npm >/dev/null
 NODE_BIN=$(command -v node)
 log "Using Node.js $(node -v) at $NODE_BIN"

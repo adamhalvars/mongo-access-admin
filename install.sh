@@ -20,7 +20,7 @@ START=1
 NETWORK=0
 SERVER=0
 SERVER_ARGS=()
-NODE_MAJOR=22
+NODE_MAJOR=24
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -43,7 +43,7 @@ fi
 
 node_ok() {
   command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1 &&
-    node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>20||(a===20&&b>=19)?0:1)'
+    node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>=22?0:1)'
 }
 
 install_packages() { # install_packages git nodejs ...
@@ -69,7 +69,7 @@ if ! command -v git >/dev/null; then
   install_packages git
 fi
 
-# ---------- 2. Node.js 20.19+ ----------
+# ---------- 2. Node.js 22+ ----------
 if [ "$SERVER" -eq 0 ] && ! node_ok; then
   log "Installing Node.js"
   if command -v pacman >/dev/null; then
@@ -87,7 +87,7 @@ if [ "$SERVER" -eq 0 ] && ! node_ok; then
   else
     install_packages nodejs npm
   fi
-  node_ok || die "Node.js 20.19 or newer is required, found $(node -v 2>/dev/null || echo none). Install it from https://nodejs.org and run this again."
+  node_ok || die "Node.js 22 or newer is required, found $(node -v 2>/dev/null || echo none). Install it from https://nodejs.org and run this again."
 fi
 
 # ---------- 3. Get or update the code ----------

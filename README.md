@@ -3,7 +3,7 @@
 **A web UI for managing MongoDB users, roles and database access across prod, test and dev – with an access matrix, Excel reports and an audit log.**
 
 [![CI](https://github.com/adamhalvars/mongo-access-admin/actions/workflows/ci.yml/badge.svg)](https://github.com/adamhalvars/mongo-access-admin/actions/workflows/ci.yml)
-![Node.js 20.19+](https://img.shields.io/badge/node-%3E%3D20.19-339933?logo=node.js&logoColor=white)
+![Node.js 22+](https://img.shields.io/badge/node-%3E%3D22-339933?logo=node.js&logoColor=white)
 ![MongoDB 4.4–9.0](https://img.shields.io/badge/MongoDB-4.4%E2%80%939.0-47A248?logo=mongodb&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
@@ -32,7 +32,7 @@ Run it on your own computer, on a Linux server for the whole team (systemd or Do
 
 ## Quick start
 
-You need **Node.js 20.19+** (or Docker) and a **self-hosted MongoDB 4.4+** account with `userAdminAnyDatabase` or `root`. MongoDB Atlas is not supported, because Atlas does not allow user and role commands over the database connection.
+You need **Node.js 22+** (24 LTS recommended, or Docker) and a **self-hosted MongoDB 4.4+** account with `userAdminAnyDatabase` or `root`. MongoDB Atlas is not supported, because Atlas does not allow user and role commands over the database connection.
 
 ### One-line install (Linux/macOS)
 
@@ -51,6 +51,22 @@ curl -fsSL https://raw.githubusercontent.com/adamhalvars/mongo-access-admin/main
 It then runs on **https://&lt;the computer's IP&gt;:8443** with a self-signed certificate and sign-in. The first time, create the admin account with the setup code printed in the terminal. The setting is saved in `.env`, so `npm start` keeps using it. If it cannot be reached, open the port in the firewall (for example `sudo ufw allow 8443/tcp`). On an existing install you can do the same by hand: `HOST=0.0.0.0 npm start`.
 
 Other options: `--dir ~/apps/mongo-admin`, `--no-start`, or `--server` to install it as a systemd service on Debian/Ubuntu that starts at boot (same as `deploy/install.sh`).
+
+### One-line install (Windows)
+
+In PowerShell (no administrator needed, but Windows may ask for permission when Git or Node.js is installed):
+
+```powershell
+irm https://raw.githubusercontent.com/adamhalvars/mongo-access-admin/main/install.ps1 | iex
+```
+
+Installs Git and Node.js LTS with `winget` if they are missing, downloads the app to `%USERPROFILE%\mongo-access-admin`, and starts it on <http://127.0.0.1:3000>. Run it again to update. Works in Windows PowerShell 5.1 and PowerShell 7. Details: [Running on Windows](#running-on-windows).
+
+To open it from other computers on your network, add `-Network`:
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/adamhalvars/mongo-access-admin/main/install.ps1))) -Network
+```
 
 ### On your own computer
 
@@ -96,6 +112,7 @@ Details: [Running on OpenShift](#running-on-openshift).
 
 - [Requirements](#requirements)
 - [Getting started on your own computer](#getting-started-on-your-own-computer)
+- [Running on Windows](#running-on-windows)
 - [Running on a Linux server](#running-on-a-linux-server)
 - [Running on OpenShift](#running-on-openshift)
 - [Connection strings](#connection-strings)
@@ -105,7 +122,7 @@ Details: [Running on OpenShift](#running-on-openshift).
 
 ## Requirements
 
-- Node.js 20.19 or newer
+- Node.js 22 or newer (24 LTS recommended)
 - Self-hosted MongoDB 4.4 or newer. MongoDB Atlas is not supported: Atlas does not allow user and role commands over the database connection, so users there are managed in the Atlas web UI.
 - One MongoDB account per server with the `userAdminAnyDatabase` or `root` role.
 
@@ -137,6 +154,41 @@ export NODE_OPTIONS="--use-system-ca"
 Run `git pull` and `npm install`, then restart. Your `.env`, `connections.json` and `audit-log.jsonl` are not in Git and are kept.
 
 If you still have `MONGO_URI` in `.env` from the first version, it automatically becomes the connection "Default". Rename it and set the right environment under **Connections → Edit**.
+
+## Running on Windows
+
+The easiest way is the installer, in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/adamhalvars/mongo-access-admin/main/install.ps1 | iex
+```
+
+It installs Git and Node.js LTS with `winget` if they are missing, clones the app to `%USERPROFILE%\mongo-access-admin`, runs `npm ci` and starts it. Run it again to update; `.env`, `connections.json` and `audit-log.jsonl` are kept.
+
+Options (pass them with the `& ([scriptblock]::Create((irm ...)))` form shown above, or run the script from a clone with `powershell -ExecutionPolicy Bypass -File .\install.ps1 ...`):
+
+| Option | Meaning |
+| --- | --- |
+| `-Dir C:\apps\mongo-admin` | Where to put the app |
+| `-NoStart` | Install only, do not start the app |
+| `-Network` | Reachable from other computers: HTTPS on port 8443 with sign-in (saved in `.env`) |
+
+Without the installer: install [Git](https://git-scm.com/download/win) and [Node.js LTS](https://nodejs.org) (or `winget install Git.Git OpenJS.NodeJS.LTS`), then:
+
+```powershell
+git clone https://github.com/adamhalvars/mongo-access-admin.git
+cd mongo-access-admin
+npm install
+npm start
+```
+
+Good to know on Windows:
+
+- **Network mode needs openssl** for the self-signed certificate. Git for Windows includes it, and the app finds it there by itself (`C:\Program Files\Git\usr\bin\openssl.exe`). You can also point to another copy with `OPENSSL=C:\path\to\openssl.exe` in `.env`, or use your own certificate with `TLS=files`.
+- **Firewall:** to reach it from other computers, allow the port (PowerShell as administrator):
+  `New-NetFirewallRule -DisplayName "MongoDB Access Admin" -Direction Inbound -Protocol TCP -LocalPort 8443 -Action Allow`
+- **"running scripts is disabled on this system"** when you type `npm`: use `npm.cmd start` instead, or allow local scripts once with `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+- **Account commands** (with sign-in turned on): `node manage.js list-users`, `node manage.js reset-password <username>`, `node manage.js setup-code`, run in the app folder.
 
 ## Running on a Linux server
 
@@ -247,11 +299,11 @@ Copy `connections.json` and `audit-log.jsonl` into the data directory and give t
 
 ## Running on OpenShift
 
-Everything for OpenShift is in `openshift/`. OpenShift builds the image from your Git repo (`openshift/Containerfile`, Red Hat UBI 9 + Node.js 22) and runs it with a random user ID, read-only file system and the `restricted-v2` security policy. The route gives HTTPS with the cluster's certificate.
+Everything for OpenShift is in `openshift/`. OpenShift builds the image from your Git repo (`openshift/Containerfile`, Red Hat UBI 9 + Node.js 24) and runs it with a random user ID, read-only file system and the `restricted-v2` security policy. The route gives HTTPS with the cluster's certificate.
 
 | File | What it is |
 |---|---|
-| `Containerfile` | Image build (UBI 9 Node.js 22, runs as non-root, port 8080) |
+| `Containerfile` | Image build (UBI 9 Node.js 24, runs as non-root, port 8080) |
 | `buildconfig.yaml`, `imagestream.yaml` | Builds the image from Git into the project |
 | `deployment.yaml` | The app: 1 replica, health checks, the data volume |
 | `pvc.yaml` | 1 GiB volume for connections, audit log and app accounts |
@@ -378,6 +430,7 @@ System collections (`system.*`) are not counted. The Cluster column shows privil
 | `tls.js` | HTTPS certificate |
 | `manage.js` | Command line tool for app accounts |
 | `healthcheck.js` | Health check for Docker |
+| `install.sh`, `install.ps1` | Quick install on your own computer (Linux/macOS and Windows) |
 | `deploy/install.sh`, `deploy/uninstall.sh` | Install/remove as a systemd service |
 | `Dockerfile`, `docker-compose.yml` | Run with Docker |
 | `openshift/` | Containerfile and manifests for OpenShift (see *Running on OpenShift*) |

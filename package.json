@@ -22,7 +22,7 @@
     "start": "node server.js"
   },
   "engines": {
-    "node": ">=20.19.0"
+    "node": ">=22.0.0"
   },
   "dependencies": {
     "dotenv": "^18.0.4",

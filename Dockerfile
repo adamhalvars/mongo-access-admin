@@ -1,6 +1,6 @@
 # MongoDB Access Admin
 #   docker compose up -d --build
-FROM node:22-bookworm-slim
+FROM node:24-trixie-slim
 
 # openssl creates the self-signed certificate on first start.
 RUN apt-get update \
