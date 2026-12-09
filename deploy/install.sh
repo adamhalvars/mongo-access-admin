@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs or updates MongoDB Access Admin as a systemd service on Debian/Ubuntu.
+# Installs or updates MongoDB Access Admin as a systemd service on Debian/Ubuntu..
 #
 #   sudo ./deploy/install.sh [--port 8443] [--hostnames "mongoadmin.example.com,10.0.0.5"]
 #
