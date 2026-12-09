@@ -1,6 +1,7 @@
 // MongoDB Access Admin – a local web app for managing users, roles and privileges
 // in one or more MongoDB environments (e.g. prod, test, dev).
-require('dotenv').config({ quiet: true });
+const runtime = require('./runtime');
+runtime.loadEnv();
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -23,7 +24,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const LOOPBACK = ['127.0.0.1', 'localhost', '::1'].includes(HOST);
 const PORT = Number(process.env.PORT || (LOOPBACK ? 3000 : 8443));
 // Data directory: connections, audit log, app accounts and certificate.
-const DATA_DIR = path.resolve(process.env.DATA_DIR || __dirname);
+const DATA_DIR = path.resolve(process.env.DATA_DIR || runtime.appDir);
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const AUDIT_FILE = path.resolve(DATA_DIR, process.env.AUDIT_FILE || 'audit-log.jsonl');
 const CONNECTIONS_FILE = path.resolve(DATA_DIR, process.env.CONNECTIONS_FILE || 'connections.json');
@@ -555,7 +556,10 @@ db.post('/roles/:db/:role/revoke', wrap(async (req, res) => {
 
 // ---------- Static files and error handling ----------
 
-app.use(express.static(path.join(__dirname, 'public')));
+// The executable has the page built in; from source it is read from public/.
+const builtInPage = runtime.indexHtml();
+if (builtInPage) app.get(['/', '/index.html'], (req, res) => res.type('html').send(builtInPage));
+else app.use(express.static(path.join(__dirname, 'public')));
 
 app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
   // Already exists: 51002/51003 in newer MongoDB, 11000 in older

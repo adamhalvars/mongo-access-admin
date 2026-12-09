@@ -19,18 +19,21 @@
   "main": "server.js",
   "private": true,
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "build": "node scripts/build.js"
   },
   "engines": {
     "node": ">=22.0.0"
   },
   "dependencies": {
-    "dotenv": "^18.0.4",
     "exceljs": "^4.4.0",
     "express": "^5.2.1",
     "mongodb": "^7.7.0"
   },
   "overrides": {
     "uuid": "^11.1.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   }
 }
