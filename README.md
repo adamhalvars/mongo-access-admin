@@ -32,7 +32,9 @@ Run it on your own computer, on a Linux server for the whole team (systemd or Do
 
 ## Quick start
 
-You need **Node.js 22+** (24 LTS recommended, or Docker) and a **self-hosted MongoDB 4.4+** account with `userAdminAnyDatabase` or `root`. MongoDB Atlas is not supported, because Atlas does not allow user and role commands over the database connection.
+You need a **self-hosted MongoDB 4.4+** account with `userAdminAnyDatabase` or `root`. MongoDB Atlas is not supported, because Atlas does not allow user and role commands over the database connection.
+
+The app is **one program file** with everything built in, so there is nothing else to install: no Node.js, npm or Git. The installers download it from the [latest release](https://github.com/adamhalvars/mongo-access-admin/releases/latest) and check its SHA-256 checksum. (To run from source instead you need Node.js 22+, see [Getting started on your own computer](#getting-started-on-your-own-computer).)
 
 ### One-line install (Linux/macOS)
 
@@ -40,7 +42,7 @@ You need **Node.js 22+** (24 LTS recommended, or Docker) and a **self-hosted Mon
 curl -fsSL https://raw.githubusercontent.com/adamhalvars/mongo-access-admin/main/install.sh | bash
 ```
 
-Installs Git and Node.js if they are missing (pacman, apt, dnf, zypper or Homebrew), downloads the app to `~/mongo-access-admin`, and starts it on <http://127.0.0.1:3000>. Run it again to update. It only listens on 127.0.0.1, so it can only be opened on that computer.
+Downloads the program to `~/mongo-access-admin` and starts it on <http://127.0.0.1:3000>. Run it again to update. It only listens on 127.0.0.1, so it can only be opened on that computer. Builds exist for Linux (x64 and arm64, glibc 2.28 or newer) and macOS on Apple silicon.
 
 To open it from other computers on your network, add `--network`:
 
@@ -48,19 +50,19 @@ To open it from other computers on your network, add `--network`:
 curl -fsSL https://raw.githubusercontent.com/adamhalvars/mongo-access-admin/main/install.sh | bash -s -- --network
 ```
 
-It then runs on **https://&lt;the computer's IP&gt;:8443** with a self-signed certificate and sign-in. The first time, create the admin account with the setup code printed in the terminal. The setting is saved in `.env`, so `npm start` keeps using it. If it cannot be reached, open the port in the firewall (for example `sudo ufw allow 8443/tcp`). On an existing install you can do the same by hand: `HOST=0.0.0.0 npm start`.
+It then runs on **https://&lt;the computer's IP&gt;:8443** with a self-signed certificate and sign-in. The first time, create the admin account with the setup code printed in the terminal. The setting is saved in `.env` next to the program, so it keeps using it. If it cannot be reached, open the port in the firewall (for example `sudo ufw allow 8443/tcp`). On an existing install you can do the same by hand: `HOST=0.0.0.0 ~/mongo-access-admin/mongo-access-admin`.
 
-Other options: `--dir ~/apps/mongo-admin`, `--no-start`, or `--server` to install it as a systemd service on Debian/Ubuntu that starts at boot (same as `deploy/install.sh`).
+Other options: `--dir ~/apps/mongo-admin`, `--no-start`, `--version v1.1.0`, or `--server` to install it as a systemd service on Debian/Ubuntu that starts at boot (same as `deploy/install.sh`).
 
 ### One-line install (Windows)
 
-In PowerShell (no administrator needed, but Windows may ask for permission when Git or Node.js is installed):
+In PowerShell (no administrator needed):
 
 ```powershell
 irm https://raw.githubusercontent.com/adamhalvars/mongo-access-admin/main/install.ps1 | iex
 ```
 
-Installs Git and Node.js LTS with `winget` if they are missing, downloads the app to `%USERPROFILE%\mongo-access-admin`, and starts it on <http://127.0.0.1:3000>. Run it again to update. Works in Windows PowerShell 5.1 and PowerShell 7. Details: [Running on Windows](#running-on-windows).
+Downloads `mongo-access-admin.exe` to `%USERPROFILE%\mongo-access-admin` and starts it on <http://127.0.0.1:3000>. Run it again to update. Works in Windows PowerShell 5.1 and PowerShell 7. Details: [Running on Windows](#running-on-windows).
 
 To open it from other computers on your network, add `-Network`:
 
@@ -68,7 +70,7 @@ To open it from other computers on your network, add `-Network`:
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/adamhalvars/mongo-access-admin/main/install.ps1))) -Network
 ```
 
-### On your own computer
+### From source (Node.js 22+)
 
 ```bash
 git clone https://github.com/adamhalvars/mongo-access-admin.git
@@ -82,9 +84,7 @@ Open <http://127.0.0.1:3000>, click **Connections** and add your first server: n
 ### On a Linux server (Debian/Ubuntu)
 
 ```bash
-git clone https://github.com/adamhalvars/mongo-access-admin.git
-cd mongo-access-admin
-sudo ./deploy/install.sh --hostnames "mongoadmin.example.com,10.0.0.50"
+curl -fsSL https://raw.githubusercontent.com/adamhalvars/mongo-access-admin/main/install.sh | bash -s -- --server --hostnames "mongoadmin.example.com,10.0.0.50"
 ```
 
 Open `https://<server>:8443` and create the first admin with the setup code the installer prints. Details: [Running on a Linux server](#running-on-a-linux-server).
@@ -122,11 +122,15 @@ Details: [Running on OpenShift](#running-on-openshift).
 
 ## Requirements
 
-- Node.js 22 or newer (24 LTS recommended)
+- Windows 10/11 (x64), Linux (x64 or arm64, glibc 2.28 or newer: Debian 10+, Ubuntu 20.04+, RHEL 8+) or macOS on Apple silicon. Nothing else needs to be installed. Running from source instead needs Node.js 22 or newer.
 - Self-hosted MongoDB 4.4 or newer. MongoDB Atlas is not supported: Atlas does not allow user and role commands over the database connection, so users there are managed in the Atlas web UI.
 - One MongoDB account per server with the `userAdminAnyDatabase` or `root` role.
 
 ## Getting started on your own computer
+
+The one-line installers above are the easiest way. You can also download the program file for your system from the [latest release](https://github.com/adamhalvars/mongo-access-admin/releases/latest) yourself, check it against `SHA256SUMS.txt` and run it. It keeps its data and reads `.env` in the folder it is in.
+
+To run from source instead (needs Node.js 22 or newer):
 
 ```bash
 git clone https://github.com/adamhalvars/mongo-access-admin.git
@@ -151,7 +155,9 @@ export NODE_OPTIONS="--use-system-ca"
 
 ### Upgrading
 
-Run `git pull` and `npm install`, then restart. Your `.env`, `connections.json` and `audit-log.jsonl` are not in Git and are kept.
+With the program file: stop the app and run the installer again. From source: run `git pull` and `npm install`, then restart. Your `.env`, `connections.json` and `audit-log.jsonl` are kept either way.
+
+Coming from the earlier version that the installers set up with Git and Node.js? Run the installer again. The program file goes into the same folder and uses the data that is already there; the old source files (`server.js`, `node_modules` and so on) are no longer used and can be deleted.
 
 If you still have `MONGO_URI` in `.env` from the first version, it automatically becomes the connection "Default". Rename it and set the right environment under **Connections → Edit**.
 
@@ -163,7 +169,7 @@ The easiest way is the installer, in PowerShell:
 irm https://raw.githubusercontent.com/adamhalvars/mongo-access-admin/main/install.ps1 | iex
 ```
 
-It installs Git and Node.js LTS with `winget` if they are missing, clones the app to `%USERPROFILE%\mongo-access-admin`, runs `npm ci` and starts it. Run it again to update; `.env`, `connections.json` and `audit-log.jsonl` are kept.
+It downloads `mongo-access-admin.exe` to `%USERPROFILE%\mongo-access-admin`, checks its SHA-256 checksum and starts it. No administrator rights, Node.js or Git are needed. Run it again to update; `.env`, `connections.json` and `audit-log.jsonl` are kept.
 
 Options (pass them with the `& ([scriptblock]::Create((irm ...)))` form shown above, or run the script from a clone with `powershell -ExecutionPolicy Bypass -File .\install.ps1 ...`):
 
@@ -172,23 +178,17 @@ Options (pass them with the `& ([scriptblock]::Create((irm ...)))` form shown ab
 | `-Dir C:\apps\mongo-admin` | Where to put the app |
 | `-NoStart` | Install only, do not start the app |
 | `-Network` | Reachable from other computers: HTTPS on port 8443 with sign-in (saved in `.env`) |
+| `-Version v1.1.0` | A specific release instead of the latest |
 
-Without the installer: install [Git](https://git-scm.com/download/win) and [Node.js LTS](https://nodejs.org) (or `winget install Git.Git OpenJS.NodeJS.LTS`), then:
-
-```powershell
-git clone https://github.com/adamhalvars/mongo-access-admin.git
-cd mongo-access-admin
-npm install
-npm start
-```
+Without the installer: download `mongo-access-admin-win-x64.exe` from the [latest release](https://github.com/adamhalvars/mongo-access-admin/releases/latest), put it in a folder of its own and run it. Check it first with `Get-FileHash .\mongo-access-admin-win-x64.exe` against `SHA256SUMS.txt`.
 
 Good to know on Windows:
 
-- **Network mode needs openssl** for the self-signed certificate. Git for Windows includes it, and the app finds it there by itself (`C:\Program Files\Git\usr\bin\openssl.exe`). You can also point to another copy with `OPENSSL=C:\path\to\openssl.exe` in `.env`, or use your own certificate with `TLS=files`.
-- **Firewall:** to reach it from other computers, allow the port (PowerShell as administrator):
-  `New-NetFirewallRule -DisplayName "MongoDB Access Admin" -Direction Inbound -Protocol TCP -LocalPort 8443 -Action Allow`
-- **"running scripts is disabled on this system"** when you type `npm`: use `npm.cmd start` instead, or allow local scripts once with `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
-- **Account commands** (with sign-in turned on): `node manage.js list-users`, `node manage.js reset-password <username>`, `node manage.js setup-code`, run in the app folder.
+- **Network mode needs openssl** once, to create the self-signed certificate. Git for Windows includes it, and the app finds it there by itself (`C:\Program Files\Git\usr\bin\openssl.exe`); the installer tells you if it is missing. You can also point to another copy with `OPENSSL=C:\path\to\openssl.exe` in `.env`, or use your own certificate with `TLS=files`.
+- **Firewall:** to reach it from other computers, allow the program (PowerShell as administrator):
+  `New-NetFirewallRule -DisplayName "MongoDB Access Admin" -Direction Inbound -Program "$HOME\mongo-access-admin\mongo-access-admin.exe" -Protocol TCP -LocalPort 8443 -Action Allow`
+- **SmartScreen** may warn the first time, because the program is not signed with a code-signing certificate. Check the checksum, or [the build provenance](#checking-a-download), before you allow it.
+- **Account commands** (with sign-in turned on): `.\mongo-access-admin.exe list-users`, `.\mongo-access-admin.exe reset-password <username>`, `.\mongo-access-admin.exe setup-code`, run in the app folder. `.\mongo-access-admin.exe help` lists them all.
 
 ## Running on a Linux server
 
@@ -197,17 +197,17 @@ On a server the app listens on the network, so it always requires **sign-in** an
 ### Option 1: systemd service (Debian/Ubuntu)
 
 ```bash
-git clone https://github.com/adamhalvars/mongo-access-admin.git
-cd mongo-access-admin
-sudo ./deploy/install.sh --hostnames "mongoadmin.example.com,10.0.0.50"
+curl -fsSL https://raw.githubusercontent.com/adamhalvars/mongo-access-admin/main/install.sh | bash -s -- --server --hostnames "mongoadmin.example.com,10.0.0.50"
 ```
 
 `--hostnames` adds the names and IP addresses people use to reach the server to the certificate. It is optional.
 
+Without piping a script from the internet: download `mongo-access-admin-linux-x64` (or `-arm64`), `deploy-install.sh` and `SHA256SUMS.txt` from the [latest release](https://github.com/adamhalvars/mongo-access-admin/releases/latest), check them with `sha256sum -c --ignore-missing SHA256SUMS.txt` and run `sudo bash deploy-install.sh --binary ./mongo-access-admin-linux-x64`.
+
 The script:
 
-- installs Node.js if needed (from the distribution, or from NodeSource if the distribution's version is too old) and openssl
-- creates the system user `mongoadmin` and copies the app to `/opt/mongo-access-admin`
+- installs openssl and curl if needed. **No Node.js or npm is installed on the server.**
+- creates the system user `mongoadmin` and copies the program to `/opt/mongo-access-admin`
 - creates a hardened systemd service `mongo-access-admin` that starts at boot and can only write to its data directory
 - prints the address, the certificate fingerprint and the **one-time setup code** for the first admin
 
@@ -215,13 +215,15 @@ The script:
 | --- | --- |
 | Settings (port, certificate, sessions) | `/etc/mongo-access-admin/env` |
 | Data: connections, audit log, app accounts, certificate | `/var/lib/mongo-access-admin` |
-| The app | `/opt/mongo-access-admin` |
+| The program | `/opt/mongo-access-admin/mongo-access-admin` |
 | Log | `journalctl -u mongo-access-admin -f` |
 | Restart after changing settings | `sudo systemctl restart mongo-access-admin` |
 
-**Update:** `git pull`, then run `sudo ./deploy/install.sh` again. Settings and data are kept.
+**Update:** run the same install command again (add `--version v1.2.0` to pick a release). Settings and data are kept. A server that was installed by an earlier version with Node.js is converted: the old source files in `/opt/mongo-access-admin` are removed. Node.js itself stays installed; remove it with `sudo apt remove nodejs` if nothing else uses it.
 
-**Uninstall:** `sudo ./deploy/uninstall.sh` (keeps data) or `sudo ./deploy/uninstall.sh --purge` (deletes everything).
+**Uninstall:** `sudo bash deploy-uninstall.sh` (keeps data) or `sudo bash deploy-uninstall.sh --purge` (deletes everything). The script is in the release, and in `deploy/uninstall.sh` in the repo.
+
+**No internet on the server?** Copy the files from the release to the server and use `--binary`, or put them on an internal web server and set `MAA_DOWNLOAD_URL` to that folder before running the installer.
 
 If the firewall is on: `sudo ufw allow 8443/tcp`.
 
@@ -419,10 +421,31 @@ System collections (`system.*`) are not counted. The Cluster column shows privil
 - Requests that change something must come from the app's own page, so other web pages in your browser cannot send changes behind your back.
 - Removing access, members and inherited roles requires a confirmation. Deleting users and roles requires typing the name. The account the app itself is signed in with is marked **you**, and you are warned before removing its access.
 
+### Checking a download
+
+Each release has `SHA256SUMS.txt`, which the installers check automatically. The files are built by GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml)) and carry a signed build provenance attestation, so you can check that a file was built from this repository and which commit it came from:
+
+```bash
+gh attestation verify mongo-access-admin-linux-x64 --repo adamhalvars/mongo-access-admin
+```
+
+## Building the program file
+
+```bash
+npm ci
+npm run build      # -> dist/mongo-access-admin-<os>-<arch>[.exe] and dist/SHA256SUMS.txt
+```
+
+[`scripts/build.js`](scripts/build.js) bundles the code and its packages with esbuild into one JavaScript file and builds a [Node.js single executable](https://nodejs.org/api/single-executable-applications.html) with it, with `public/index.html` inside. The Node.js that builds is the one inside the file, so build with the current Node.js LTS; building needs Node.js 25.5 or newer. The file is built for the system you build on. To publish a release for all systems, push a tag: `git tag v1.1.0 && git push origin v1.1.0`.
+
+The optional MongoDB driver add-ons (Kerberos/GSSAPI, Snappy/Zstandard compression, AWS and GCP sign-in, client-side field level encryption, SOCKS5 proxy) are not built in. Run from source with those packages installed if you need them.
+
 ## Files
 
 | File | Contents |
 | --- | --- |
+| `main.js` | Entry point of the program file: starts the server or runs an account command |
+| `runtime.js` | Reads `.env` and the built-in web page, and finds the app's folder |
 | `server.js` | Backend (Express + the MongoDB driver) |
 | `matrix.js` | Works out the effective access per user and database |
 | `report.js` | Builds the Excel report |
@@ -430,7 +453,9 @@ System collections (`system.*`) are not counted. The Cluster column shows privil
 | `tls.js` | HTTPS certificate |
 | `manage.js` | Command line tool for app accounts |
 | `healthcheck.js` | Health check for Docker |
-| `install.sh`, `install.ps1` | Quick install on your own computer (Linux/macOS and Windows) |
+| `install.sh`, `install.ps1` | Quick install of the program file (Linux/macOS and Windows) |
+| `scripts/build.js` | Builds the program file (`npm run build`) |
+| `.github/workflows/release.yml` | Builds the program file for every system and publishes a release |
 | `deploy/install.sh`, `deploy/uninstall.sh` | Install/remove as a systemd service |
 | `Dockerfile`, `docker-compose.yml` | Run with Docker |
 | `openshift/` | Containerfile and manifests for OpenShift (see *Running on OpenShift*) |

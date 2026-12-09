@@ -13,7 +13,7 @@ RUN npm ci --omit=dev --no-audit --no-fund --loglevel=error --registry="$NPM_REG
 FROM registry.access.redhat.com/ubi9/nodejs-24-minimal
 WORKDIR /opt/app-root/src
 COPY --from=build --chown=1001:0 /opt/app-root/src/node_modules ./node_modules
-COPY --chown=1001:0 package.json server.js matrix.js report.js auth.js tls.js manage.js healthcheck.js ./
+COPY --chown=1001:0 package.json server.js runtime.js matrix.js report.js auth.js tls.js manage.js healthcheck.js ./
 COPY --chown=1001:0 public ./public
 
 # OpenShift runs the container with a random UID in group 0, so /data is group-writable.

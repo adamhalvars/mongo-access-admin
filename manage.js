@@ -10,23 +10,26 @@
 //
 // New and reset accounts get a temporary password that must be changed at the first sign-in.
 // Uses the same DATA_DIR as the server (environment variable or .env).
-require('dotenv').config({ quiet: true });
+// The single executable runs the same commands: mongo-access-admin list-users, and so on.
+const runtime = require('./runtime');
+runtime.loadEnv();
 const path = require('path');
 const fs = require('fs');
 const { createStore, randomPassword, ROLES } = require('./auth');
 
-const dataDir = path.resolve(process.env.DATA_DIR || __dirname);
+const dataDir = path.resolve(process.env.DATA_DIR || runtime.appDir);
 const store = createStore(dataDir);
 const [cmd, a, b] = process.argv.slice(2);
 
 function usage() {
+  const run = runtime.commandName;
   console.log(`Usage:
-  node manage.js list-users
-  node manage.js add-user <username> [${ROLES.join('|')}]   (default: viewer)
-  node manage.js reset-password <username>
-  node manage.js set-role <username> <${ROLES.join('|')}>
-  node manage.js delete-user <username>
-  node manage.js setup-code
+  ${run} list-users
+  ${run} add-user <username> [${ROLES.join('|')}]   (default: viewer)
+  ${run} reset-password <username>
+  ${run} set-role <username> <${ROLES.join('|')}>
+  ${run} delete-user <username>
+  ${run} setup-code
 
 Data directory: ${dataDir}`);
 }
@@ -35,7 +38,7 @@ function warnOwner() {
   // The server runs as its own user; files created here must stay readable for it.
   if (process.getuid && process.getuid() === 0) {
     console.log('Note: you are running as root. Run as the service user so the files keep the right owner, e.g.');
-    console.log('  sudo -u mongoadmin env DATA_DIR=... node manage.js …   (the installed wrapper "mongo-access-admin" does this for you)');
+    console.log(`  sudo -u mongoadmin env DATA_DIR=... ${runtime.commandName} …   (the installed wrapper "mongo-access-admin" does this for you)`);
   }
 }
 

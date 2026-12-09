@@ -1,0 +1,68 @@
+# Builds the single executable for each system and publishes a GitHub release.
+#   git tag v1.1.0 && git push origin v1.1.0
+# Run it by hand (Actions > Release > Run workflow) to only build, without a release.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          # The Node.js that builds is the Node.js inside the executable: use the current LTS.
+          node-version: 26
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - name: Smoke test
+        shell: bash
+        run: |
+          bin=$(ls dist/mongo-access-admin-*  | grep -v SHA256)
+          "$bin" --version
+          "$bin" list-users
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bin-${{ matrix.os }}
+          path: dist/mongo-access-admin-*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write      # create the release
+      id-token: write      # sign the provenance attestation
+      attestations: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: bin-*
+          merge-multiple: true
+          path: out
+      - name: Add the server scripts and checksums
+        run: |
+          cp deploy/install.sh out/deploy-install.sh
+          cp deploy/uninstall.sh out/deploy-uninstall.sh
+          cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      # Lets anyone check that a file was built here from this commit:
+      #   gh attestation verify mongo-access-admin-win-x64.exe --repo adamhalvars/mongo-access-admin
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: out/*
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" out/* --title "$GITHUB_REF_NAME" --generate-notes

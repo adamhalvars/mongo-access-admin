@@ -1,115 +1,126 @@
 #!/usr/bin/env bash
-# Quick install of MongoDB Access Admin on your own computer.
+# Quick install of MongoDB Access Admin on your own computer (Linux or macOS).
 #
 #   curl -fsSL https://raw.githubusercontent.com/adamhalvars/mongo-access-admin/main/install.sh | bash
 #
 # Options (after "bash -s --" when piped from curl):
-#   --dir DIR    Where to put the app (default ~/mongo-access-admin)
-#   --no-start   Install only, do not start the app
-#   --network    Make it reachable from other computers: HTTPS on port 8443 with sign-in.
-#                Saved in .env, so "npm start" keeps using it.
-#   --server    Install as a systemd service on Debian/Ubuntu instead (runs deploy/install.sh with sudo).
-#                Any options after --server are passed on, e.g. --server --hostnames "10.0.0.5"
+#   --dir DIR        Where to put the app (default ~/mongo-access-admin)
+#   --no-start       Install only, do not start the app
+#   --network        Make it reachable from other computers: HTTPS on port 8443 with sign-in.
+#                    Saved in .env next to the program.
+#   --version TAG    A specific release, e.g. v1.1.0 (default: the latest)
+#   --server         Install as a systemd service on Debian/Ubuntu instead (runs deploy-install.sh
+#                    from the same release with sudo). Options after --server are passed on,
+#                    e.g. --server --hostnames "10.0.0.5"
 #
-# Run it again to update. connections.json, audit-log.jsonl and .env are kept.
+# Downloads one program file from the GitHub release and checks its SHA-256 checksum.
+# To download from an internal mirror instead, set MAA_DOWNLOAD_URL to a folder that holds
+# the release files (the program files, deploy-install.sh and SHA256SUMS.txt).
+# It needs no Node.js, npm or Git. Run it again to update; connections.json,
+# audit-log.jsonl and .env are kept.
 set -euo pipefail
 
-REPO_URL=https://github.com/adamhalvars/mongo-access-admin.git
+REPO=adamhalvars/mongo-access-admin
 INSTALL_DIR="${INSTALL_DIR:-$HOME/mongo-access-admin}"
+VERSION="${MAA_VERSION:-latest}"
 START=1
 NETWORK=0
 SERVER=0
 SERVER_ARGS=()
-NODE_MAJOR=24
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --dir) INSTALL_DIR="$2"; shift 2 ;;
     --no-start) START=0; shift ;;
     --network) NETWORK=1; shift ;;
+    --version) VERSION="$2"; shift 2 ;;
     --server) SERVER=1; shift; SERVER_ARGS=("$@"); break ;;
-    -h|--help) sed -n '2,15p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,20p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unknown option: $1"; exit 1 ;;
   esac
 done
 
 log() { printf '\033[1;32m==>\033[0m %s\n' "$*"; }
+warn() { printf '\033[1;33mNote:\033[0m %s\n' "$*"; }
 die() { printf '\033[1;31mError:\033[0m %s\n' "$*" >&2; exit 1; }
 
-SUDO=""
-if [ "$(id -u)" -ne 0 ]; then
-  command -v sudo >/dev/null && SUDO=sudo
-fi
+# ---------- 1. Which file ----------
+case "$(uname -s)" in
+  Linux) os=linux ;;
+  Darwin) os=macos ;;
+  *) die "Unsupported system $(uname -s). On Windows, use install.ps1." ;;
+esac
+case "$(uname -m)" in
+  x86_64|amd64) arch=x64 ;;
+  aarch64|arm64) arch=arm64 ;;
+  *) die "Unsupported processor $(uname -m)." ;;
+esac
+[ "$os-$arch" = "macos-x64" ] && die "There is no build for Intel Macs, only for Apple silicon (M1 and newer)."
+ASSET="mongo-access-admin-$os-$arch"
 
-node_ok() {
-  command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1 &&
-    node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>=22?0:1)'
-}
-
-install_packages() { # install_packages git nodejs ...
-  if command -v pacman >/dev/null; then
-    $SUDO pacman -S --needed --noconfirm "$@"
-  elif command -v apt-get >/dev/null; then
-    $SUDO apt-get update -qq
-    $SUDO apt-get install -y -qq "$@" >/dev/null
-  elif command -v dnf >/dev/null; then
-    $SUDO dnf install -y -q "$@"
-  elif command -v zypper >/dev/null; then
-    $SUDO zypper --non-interactive install "$@"
-  elif command -v brew >/dev/null; then
-    brew install "$@"
-  else
-    die "Could not find a package manager. Install $* yourself and run this again."
-  fi
-}
-
-# ---------- 1. Git ----------
-if ! command -v git >/dev/null; then
-  log "Installing git"
-  install_packages git
-fi
-
-# ---------- 2. Node.js 22+ ----------
-if [ "$SERVER" -eq 0 ] && ! node_ok; then
-  log "Installing Node.js"
-  if command -v pacman >/dev/null; then
-    install_packages nodejs npm
-  elif command -v brew >/dev/null; then
-    install_packages node
-  elif command -v apt-get >/dev/null; then
-    install_packages nodejs npm
-    if ! node_ok; then
-      log "The distribution's Node.js is too old, using NodeSource $NODE_MAJOR.x"
-      install_packages ca-certificates curl
-      curl -fsSL "https://deb.nodesource.com/setup_${NODE_MAJOR}.x" | $SUDO bash - >/dev/null
-      install_packages nodejs
-    fi
-  else
-    install_packages nodejs npm
-  fi
-  node_ok || die "Node.js 22 or newer is required, found $(node -v 2>/dev/null || echo none). Install it from https://nodejs.org and run this again."
-fi
-
-# ---------- 3. Get or update the code ----------
-if [ -d "$INSTALL_DIR/.git" ]; then
-  log "Updating $INSTALL_DIR"
-  git -C "$INSTALL_DIR" pull --ff-only
-elif [ -e "$INSTALL_DIR" ] && [ -n "$(ls -A "$INSTALL_DIR" 2>/dev/null)" ]; then
-  die "$INSTALL_DIR exists and is not a git clone. Move it away or use --dir."
+if [ -n "${MAA_DOWNLOAD_URL:-}" ]; then
+  BASE="${MAA_DOWNLOAD_URL%/}"
+elif [ "$VERSION" = latest ]; then
+  BASE="https://github.com/$REPO/releases/latest/download"
 else
-  log "Downloading the app to $INSTALL_DIR"
-  git clone --depth 1 "$REPO_URL" "$INSTALL_DIR"
+  BASE="https://github.com/$REPO/releases/download/$VERSION"
 fi
 
-# ---------- 4a. Server install ----------
+download() { # download URL FILE
+  if command -v curl >/dev/null; then curl -fsSL --retry 3 -o "$2" "$1"
+  elif command -v wget >/dev/null; then wget -q -O "$2" "$1"
+  else die "Neither curl nor wget is installed."
+  fi
+}
+sha256() {
+  if command -v sha256sum >/dev/null; then sha256sum "$1" | cut -d' ' -f1
+  else shasum -a 256 "$1" | cut -d' ' -f1
+  fi
+}
+
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+
+# Downloads a file from the release into $TMP and checks it against SHA256SUMS.txt.
+fetch_checked() { # fetch_checked NAME
+  download "$BASE/$1" "$TMP/$1" || die "Could not download $BASE/$1"
+  local expected actual
+  expected=$(awk -v f="$1" '$2 == f || $2 == "*"f {print $1}' "$TMP/SHA256SUMS.txt")
+  [ -n "$expected" ] || die "SHA256SUMS.txt has no checksum for $1."
+  actual=$(sha256 "$TMP/$1")
+  [ "$actual" = "$expected" ] || die "Checksum mismatch for $1 (expected $expected, got $actual). Nothing was installed."
+}
+
+log "Downloading $ASSET ($VERSION)"
+download "$BASE/SHA256SUMS.txt" "$TMP/SHA256SUMS.txt" || die "Could not download $BASE/SHA256SUMS.txt"
+fetch_checked "$ASSET"
+chmod 755 "$TMP/$ASSET"
+log "Checksum OK"
+
+# ---------- 2a. Server install ----------
 if [ "$SERVER" -eq 1 ]; then
+  [ "$os" = linux ] || die "--server is for Debian/Ubuntu servers."
+  fetch_checked deploy-install.sh
+  SUDO=""
+  [ "$(id -u)" -ne 0 ] && SUDO=sudo
   log "Installing as a systemd service"
-  exec $SUDO "$INSTALL_DIR/deploy/install.sh" "${SERVER_ARGS[@]}"
+  $SUDO bash "$TMP/deploy-install.sh" --binary "$TMP/$ASSET" "${SERVER_ARGS[@]}"
+  exit $?
 fi
 
-# ---------- 4b. Local install ----------
-log "Installing dependencies"
-(cd "$INSTALL_DIR" && npm ci --no-audit --no-fund --no-update-notifier --loglevel=error)
+# ---------- 2b. Local install ----------
+mkdir -p "$INSTALL_DIR"
+BIN="$INSTALL_DIR/mongo-access-admin"
+# mv replaces the file even while an older version is running.
+mv -f "$TMP/$ASSET" "$BIN"
+
+# Earlier versions were a git clone run with Node.js. The data files stay where they are and
+# the new program uses them; the old source files are no longer used.
+if [ -f "$INSTALL_DIR/server.js" ]; then
+  warn "$INSTALL_DIR still has files from the earlier Node.js version (server.js, node_modules and so on)."
+  echo "      They are no longer used and can be deleted. Keep connections.json, audit-log.jsonl,"
+  echo "      app-users.json, .env and the tls folder: those are your data and settings."
+fi
 
 ENV_FILE="$INSTALL_DIR/.env"
 if [ "$NETWORK" -eq 1 ]; then
@@ -124,6 +135,11 @@ if [ "$NETWORK" -eq 1 ]; then
     } >> "$ENV_FILE"
   fi
 fi
+network_on=0
+[ -f "$ENV_FILE" ] && grep -q '^HOST=0.0.0.0' "$ENV_FILE" && network_on=1
+if [ "$network_on" -eq 1 ] && ! command -v openssl >/dev/null; then
+  warn "openssl was not found. It is needed once, to create the self-signed HTTPS certificate. Install it with your package manager."
+fi
 
 local_ips() { # IPv4 addresses on the network, one per line
   if command -v ip >/dev/null; then
@@ -134,9 +150,9 @@ local_ips() { # IPv4 addresses on the network, one per line
 }
 
 echo
-log "Done. MongoDB Access Admin is in $INSTALL_DIR"
-echo "    Start it later with:  cd $INSTALL_DIR && npm start"
-if [ -f "$ENV_FILE" ] && grep -q '^HOST=0.0.0.0' "$ENV_FILE"; then
+log "Done. MongoDB Access Admin is $BIN"
+echo "    Start it later with:  $BIN"
+if [ "$network_on" -eq 1 ]; then
   for ip in $(local_ips); do
     echo "    Then open:            https://$ip:8443"
   done
@@ -146,11 +162,13 @@ if [ -f "$ENV_FILE" ] && grep -q '^HOST=0.0.0.0' "$ENV_FILE"; then
 else
   echo "    Then open:            http://127.0.0.1:3000"
 fi
+echo "    Accounts:             $BIN help"
 echo "    Update:               run this installer again"
 
 if [ "$START" -eq 1 ]; then
   echo
   log "Starting (press Ctrl+C to stop)"
   cd "$INSTALL_DIR"
-  exec npm start
+  trap - EXIT; rm -rf "$TMP"
+  exec "$BIN"
 fi

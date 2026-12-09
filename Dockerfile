@@ -11,7 +11,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund --loglevel=error && npm cache clean --force
 
-COPY server.js matrix.js report.js auth.js tls.js manage.js healthcheck.js ./
+COPY server.js runtime.js matrix.js report.js auth.js tls.js manage.js healthcheck.js ./
 COPY public ./public
 
 ENV NODE_ENV=production \
