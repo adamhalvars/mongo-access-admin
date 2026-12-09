@@ -240,7 +240,7 @@ if [ "$TLS_MODE" = "selfsigned" ] && [ -f "$DATA_DIR/tls/cert.pem" ]; then
 fi
 if [ -f "$DATA_DIR/setup-code.txt" ]; then
   echo
-  echo "    First time: create the admin account with this one-time setup code:"
+  echo "   First time: create the admin account with this one-time setup code:"
   printf '    \033[1m%s\033[0m\n' "$(cat "$DATA_DIR/setup-code.txt")"
 fi
 if command -v ufw >/dev/null && ufw status 2>/dev/null | grep -q "Status: active"; then
