@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Builds MongoDB Access Admin as one executable file for this computer's system:
-//
+///
 //   npm run build        ->  dist/mongo-access-admin-<os>-<arch>[.exe]  and  dist/SHA256SUMS.txt
 //
 // The file contains Node.js, the app's code, its packages and the web page, so the
